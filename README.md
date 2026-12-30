@@ -37,18 +37,19 @@ The ranking can waste two slots on Priya if her orders are duplicates. I’d ask
 
 ## Learning notes
 
-Both [node:sqlite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html) and [Zod](https://zod.dev/basics) are new to me. The implementation gives two small experiments to work through.
+Both [node:sqlite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html) and [Zod](https://zod.dev/basics) were new to me. I used Codex to explore two questions that came up in the order update flow.
 
-1. Follow the database setup in `api.ts` and the in-memory test server in `app.test.ts`. The same prepared statements work with a file and with `:memory:`. A subtle point is that a successful SQL statement can update zero rows. Check `changes` before writing history. The duplicate-submission test demonstrates why.
-2. Compare the strict request schema with the typed `Order` in `rules.ts`. TypeScript checks project code, but an HTTP caller can send arbitrary JSON. Zod's `safeParse` validates that input at runtime. Trimming before the minimum-length check catches a space-only reason.
+**What happens if someone clicks twice?** The confusing part of SQLite’s `run()` result is that a statement can succeed even when it updates zero rows. Codex ran the same update twice against an in-memory table, both times expecting version 0. The first update changed one row and increased the version to 1. The second changed zero rows. That’s why [the API](api.ts) checks `result.changes` before writing history. The [double-submission test](app.test.ts) verifies that the second request returns HTTP 409 and the order has just one history entry.
 
-**Applicant reflection to complete before submission** — Describe which experiment you actually tried, what confused you and how you resolved it.
+**Can a required reason contain only spaces?** TypeScript treats three spaces as a valid string. Codex compared two Zod schemas using that input. With `.min(1).trim()`, validation passed and produced an empty string. With `.trim().min(1)`, validation failed. PaperTrail uses the second order for both operator names and hold reasons.
 
-## AI use and checks
+## AI use, verification and time
 
-OpenAI Codex generated the implementation, seed transcription, tests, documentation and captioned walkthrough. It ran the project from a clean clone, checked desktop and mobile layouts in Chromium, exercised filters, holds, resume, advancement and customer lookup, and ran the API tests. Its initial expected count missed PT-1010. Counting seven weekdays from 30 December gives 8 January, so the issued order was late on Monday. The expectation was corrected to four.
+I used OpenAI Codex to build the app, transcribe the sample data, write tests and documentation, and produce the captioned walkthrough. Codex ran the setup commands from a clean clone and checked the desktop and mobile layouts in Chromium. It also put PT-1003 on hold, verified that the customer view hid the internal reason, resumed the order and advanced it to Documents checked. All seven automated tests passed.
 
-**Personal review to complete** — Record what you checked yourself and any changes you made. The automated build session took roughly ten minutes. Add your own review and practice time separately.
+Codex initially expected three late orders. The failing test prompted a recount for PT-1010. Its seven working days after 30 December were 31 December and 1, 4, 5, 6, 7 and 8 January. It was still at Issued on 11 January, so it was the fourth late order. Codex corrected the test expectation and kept the deadline calculation unchanged.
+
+The initial automated build, tests and walkthrough took roughly ten minutes. That estimate excludes repository setup and personal review.
 
 ## Limits and next steps
 
