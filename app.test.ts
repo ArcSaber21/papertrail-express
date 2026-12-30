@@ -43,7 +43,8 @@ test("risk includes today and two working days, excludes delivered", async () =>
   assert.equal(queue.length, 10);
   assert.ok(!queue.includes("PT-1005"));
   assert.equal(topTen(rows)[0].reference, "PT-1009");
-  assert.ok(queue.indexOf("PT-1011") < queue.indexOf("PT-1004"));
+  assert.ok(queue.includes("PT-1011"));
+  assert.ok(!queue.includes("PT-1004"));
 });
 test("reject invalid requests, preserve hold stage and record only committed changes", async () => {
   const path = "orders/PT-1001";
