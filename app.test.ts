@@ -85,3 +85,38 @@ test("customer response has only public fields and normalizes both keys", async 
   );
   await request("track", { reference: "PT-1004", email: "wrong" }, 404);
 });
+
+test("an imported hold without a reason can still be released", async () => {
+  const path = "orders/PT-1009";
+  const result = await request(path, {
+    action: "resume",
+    actor: "Sam",
+    version: 0,
+  });
+  assert.equal(result.stage, "DOCS_CHECKED");
+  const { rows }: { rows: Row[] } = await request("orders");
+  const o = rows.find((o) => o.reference === "PT-1009")!;
+  assert.equal(o.heldFrom, null);
+  assert.equal(o.stageSince, "2027-01-11");
+  assert.equal(o.status, "Late");
+});
+test("a double submission changes the stage only once", async () => {
+  const path = "orders/PT-1002";
+  const change = { action: "advance", version: 0, actor: "Kim" };
+  assert.equal((await request(path, change)).stage, "SUBMITTED");
+  await request(path, change, 409);
+  assert.equal((await request(path + "/history")).length, 1);
+});
+test("every open stage can pause, resume and advance exactly once", async () => {
+  const path = "orders/PT-1011";
+  let version = 0;
+  const move = (action: string, reason?: string) =>
+    request(path, { action, actor: "Kim", version: version++, reason });
+  for (const stage of ["RECEIVED", "DOCS_CHECKED", "SUBMITTED", "ISSUED"]) {
+    assert.equal((await move("hold", "Review")).stage, "ON_HOLD");
+    assert.equal((await move("resume")).stage, stage);
+    await move("advance");
+  }
+  assert.equal((await request(path + "/history"))[0].stage, "DELIVERED");
+  await request(path, { action: "advance", actor: "Kim", version }, 400);
+});
