@@ -24,7 +24,8 @@ export function addDays(start: string, count: number) {
   const d = new Date(start + "T00:00:00Z");
   while (count > 0) {
     d.setUTCDate(d.getUTCDate() + 1);
-    if (d.getUTCDay() % 6 !== 0) count--;
+    const weekday = d.getUTCDay();
+    if (weekday !== 0 && weekday !== 6) count--;
   }
   return d.toISOString().slice(0, 10);
 }
